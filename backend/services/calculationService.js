@@ -20,7 +20,7 @@ const resolveFactorKey = (inputKey, metadata = {}) => {
   return fieldDef ? fieldDef.factorKey : null;
 };
 
-const calculateEmissions = async (inputKey, value, metadata = {}) => {
+const calculateEmissions = async (inputKey, value, metadata = {}, fiscalYear = '2026-27') => {
   const factorKey = resolveFactorKey(inputKey, metadata);
   if (!factorKey) {
     return { calculatedCo2eKg: 0, factorUsed: { factorKey: null, value: 0, unit: "none" } };
@@ -29,10 +29,18 @@ const calculateEmissions = async (inputKey, value, metadata = {}) => {
   if (!factor) {
     return { calculatedCo2eKg: 0, factorUsed: { factorKey, value: 0, unit: "missing" } };
   }
-  const calculatedCo2eKg = Number((Number(value) * factor.value).toFixed(4));
+  const fiscalStartYear = Number(String(fiscalYear).slice(0, 4)) || new Date().getFullYear();
+  const candidates = [
+    ...(factor.versions || []).map((version, index) => ({ ...version.toObject(), order: index })),
+    { value: factor.value, source: factor.source, effectiveYear: factor.effectiveYear, order: Number.MAX_SAFE_INTEGER }
+  ]
+    .filter((version) => version.effectiveYear <= fiscalStartYear)
+    .sort((a, b) => b.effectiveYear - a.effectiveYear || b.order - a.order);
+  const selected = candidates[0] || factor;
+  const calculatedCo2eKg = Number((Number(value) * selected.value).toFixed(4));
   return {
     calculatedCo2eKg,
-    factorUsed: { factorKey: factor.factorKey, value: factor.value, unit: factor.unit }
+    factorUsed: { factorKey: factor.factorKey, value: selected.value, unit: factor.unit }
   };
 };
 

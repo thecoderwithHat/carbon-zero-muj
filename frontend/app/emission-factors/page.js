@@ -80,7 +80,7 @@ function ReadRow({ factor: f }) {
       <td className="faint mono">{f.unit}</td>
       <td>{f.source}</td>
       <td className="mono">{f.effectiveYear}</td>
-      <td>{f.isPlaceholder ? <span className="pill amber">Placeholder</span> : <span className="pill">Verified</span>}</td>
+      <td>{f.isPlaceholder ? <span className="pill amber">Placeholder</span> : <span className="pill grey">In use</span>}</td>
     </tr>
   );
 }
@@ -89,12 +89,13 @@ function EditableRow({ factor, onSaved }) {
   const { authFetch } = useAuth();
   const [value, setValue] = useState(String(factor.value));
   const [source, setSource] = useState(factor.source);
+  const [effectiveYear, setEffectiveYear] = useState(String(factor.effectiveYear));
   const [placeholder, setPlaceholder] = useState(!!factor.isPlaceholder);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const changed =
-    value !== String(factor.value) || source !== factor.source || placeholder !== !!factor.isPlaceholder;
+    value !== String(factor.value) || source !== factor.source || effectiveYear !== String(factor.effectiveYear) || placeholder !== !!factor.isPlaceholder;
 
   async function save() {
     const n = Number(value);
@@ -106,12 +107,17 @@ function EditableRow({ factor, onSaved }) {
       setMsg({ ok: false, text: 'Source is required' });
       return;
     }
+    const year = Number(effectiveYear);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+      setMsg({ ok: false, text: 'Effective year must be between 2000 and 2100' });
+      return;
+    }
     setBusy(true);
     setMsg(null);
     try {
       await authFetch(`/emission-factors/${factor._id}`, {
         method: 'PATCH',
-        body: { value: n, source: source.trim(), isPlaceholder: placeholder },
+        body: { value: n, source: source.trim(), effectiveYear: year, isPlaceholder: placeholder },
       });
       setMsg({ ok: true, text: 'Saved' });
       onSaved();
@@ -130,7 +136,7 @@ function EditableRow({ factor, onSaved }) {
       </td>
       <td className="faint mono">{factor.unit}</td>
       <td><input className="input" value={source} onChange={(e) => setSource(e.target.value)} style={{ minWidth: 220 }} /></td>
-      <td className="mono">{factor.effectiveYear}</td>
+      <td><input className="input" type="number" min={2000} max={2100} step="1" value={effectiveYear} onChange={(e) => setEffectiveYear(e.target.value)} style={{ width: 92 }} /></td>
       <td>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, whiteSpace: 'nowrap' }}>
           <input type="checkbox" checked={placeholder} onChange={(e) => setPlaceholder(e.target.checked)} /> Placeholder

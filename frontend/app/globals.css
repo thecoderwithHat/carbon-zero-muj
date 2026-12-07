@@ -21,9 +21,9 @@
   --red: #c0563e;
   --red-soft: #f8e4de;
   --radius: 14px;
-  --font-head: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-body: var(--font-plex-sans), system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-head: "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "Segoe UI", system-ui, sans-serif;
+  --font-mono: Consolas, "Courier New", monospace;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -89,6 +89,9 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: 500; letter-spacing: -0
 .grid-hero { grid-template-columns: 340px minmax(0, 1fr); }
 .grid-kpi { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 @media (max-width: 900px) { .grid-2, .grid-hero { grid-template-columns: 1fr; } }
+
+.card-link { display: block; cursor: pointer; }
+.card-link-hint { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); margin-top: 10px; }
 
 .kpi-label { color: var(--ink-2); font-size: 13px; }
 .kpi-value { font-family: var(--font-head); font-size: 34px; font-weight: 500; letter-spacing: -0.02em; margin-top: 10px; line-height: 1.1; }

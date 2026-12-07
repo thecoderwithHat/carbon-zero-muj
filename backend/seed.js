@@ -57,7 +57,7 @@ const seed = async () => {
       { scope: 'scope_3', subCategory: 'Cat 6: Business Travel', inputKey: 'air_travel_km', value: 45000, unit: 'km', dept: 'Procurement / Finance' }
     ];
     for (const r of sampleRows) {
-      const { calculatedCo2eKg, factorUsed } = await calculateEmissions(r.inputKey, r.value);
+      const { calculatedCo2eKg, factorUsed } = await calculateEmissions(r.inputKey, r.value, {}, '2026-27');
       entriesToInsert.push({
         reportingPeriod: m,
         fiscalYear: '2026-27',

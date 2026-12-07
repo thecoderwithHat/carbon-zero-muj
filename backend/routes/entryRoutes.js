@@ -11,7 +11,7 @@ const upload = multer({ storage: multer.memoryStorage() });
 router.post('/', protect, async (req, res) => {
   try {
     const { reportingPeriod, fiscalYear, scope, subCategory, inputKey, value, unit, metadata } = req.body;
-    const { calculatedCo2eKg, factorUsed } = await calculateEmissions(inputKey, value, metadata);
+    const { calculatedCo2eKg, factorUsed } = await calculateEmissions(inputKey, value, metadata, fiscalYear || '2026-27');
     const entry = await ActivityEntry.create({
       reportingPeriod,
       fiscalYear: fiscalYear || '2026-27',
@@ -52,7 +52,7 @@ router.post('/bulk-csv', protect, upload.single('file'), async (req, res) => {
     const docs = [];
     for (const row of records) {
       const metadata = row.gasType ? { gasType: row.gasType } : {};
-      const { calculatedCo2eKg, factorUsed } = await calculateEmissions(row.inputKey, Number(row.value), metadata);
+      const { calculatedCo2eKg, factorUsed } = await calculateEmissions(row.inputKey, Number(row.value), metadata, row.fiscalYear || '2026-27');
       docs.push({
         reportingPeriod: row.reportingPeriod,
         fiscalYear: row.fiscalYear || '2026-27',

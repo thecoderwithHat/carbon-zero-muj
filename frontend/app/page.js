@@ -3,19 +3,11 @@
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { useApiData } from '@/lib/useApiData';
+import Link from 'next/link';
 import { currentFiscalYear, fiscalYearOptions, SCOPE_LABELS } from '@/lib/fiscal';
+import { SCOPES, SCOPE_INFO, fmt, fmtTonnes } from '@/lib/scopes';
 
-const fmt = (n, digits = 1) =>
-  n === undefined || n === null || Number.isNaN(n)
-    ? '—'
-    : Number(n).toLocaleString('en-IN', { maximumFractionDigits: digits });
-
-const SCOPE_COLORS = { scope_1: '#0b6e4f', scope_2: '#1fb278', scope_3: '#9db3a6' };
-const SCOPE_NOTES = {
-  scope_1: 'Direct: fuel, fleet, refrigerants',
-  scope_2: 'Purchased electricity & heat',
-  scope_3: 'Value chain: travel, waste, procurement',
-};
+const SCOPE_COLORS = Object.fromEntries(SCOPES.map((s) => [s, SCOPE_INFO[s].color]));
 // Official UN SDG colours, used only to identify a goal.
 const SDG_COLORS = {
   1: '#E5243B', 2: '#DDA63A', 3: '#4C9F38', 4: '#C5192D', 5: '#FF3A21', 6: '#26BDE2', 7: '#FCC30B',
@@ -42,10 +34,10 @@ export default function DashboardPage() {
   // Backend sends one row per (month, scope); regroup into one row per month.
   const byMonth = {};
   for (const t of trends) {
-    byMonth[t.reportingPeriod] ??= { scope_1: 0, scope_2: 0, scope_3: 0 };
+    byMonth[t.reportingPeriod] ??= {};
     byMonth[t.reportingPeriod][t.scope] = t.tonnesCo2e;
   }
-  const months = Object.keys(byMonth).sort().map((m) => ({ month: m, ...byMonth[m] }));
+  const months = fiscalMonths(fy).map((m) => ({ month: m, ...byMonth[m], hasData: Boolean(byMonth[m]) }));
 
   return (
     <div className="page">
@@ -83,13 +75,14 @@ export default function DashboardPage() {
           </h2>
           <div className="grid grid-kpi">
             {Object.entries(summary.scopeBreakdownTonnes || {}).map(([scope, t]) => (
-              <Kpi key={scope} label={`${SCOPE_LABELS[scope]} emissions`} value={fmt(t)} unit="tCO₂e"
-                foot={SCOPE_NOTES[scope]} />
+              <Kpi key={scope} label={`${SCOPE_LABELS[scope]} emissions`} value={fmtTonnes(t)} unit="tCO₂e"
+                foot={SCOPE_INFO[scope]?.short} href={`/scopes/${scope}?fy=${encodeURIComponent(fy)}`} />
             ))}
             <Kpi label="Renewable energy share" value={fmt(summary.renewableSharePct)} unit="%"
               foot="Solar + RECs ÷ total electricity" />
           </div>
 
+          {/*
           <h2 className="section-title">
             Not tracked yet <span className="mono-label">no data source in the backend</span>
           </h2>
@@ -98,6 +91,7 @@ export default function DashboardPage() {
               <Kpi key={l} label={l} value="—" foot="Awaiting data" none />
             ))}
           </div>
+          */}
 
           <h2 className="section-title">
             SDG scores <span className="mono-label">UN Sustainable Development Goals</span>
@@ -135,7 +129,7 @@ function ReductionCard({ summary }) {
         </svg>
         <div>
           <div className="mono" style={{ fontSize: 26, whiteSpace: 'nowrap' }}>
-            {fmt(total)}<span style={{ fontSize: 13, color: '#8fa79a' }}> t</span>
+            {fmtTonnes(total)}<span style={{ fontSize: 13, color: '#8fa79a' }}> t</span>
           </div>
           <div style={{ fontSize: 12, color: '#cfdad3' }}>tCO₂e this fiscal year</div>
           <div style={{ fontSize: 12, color: '#8fa79a', marginTop: 8 }}>Baseline 2019 · {fmt(summary.baseline2019Tonnes, 0)} t</div>
@@ -146,7 +140,7 @@ function ReductionCard({ summary }) {
           <div key={scope}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
               <span>{SCOPE_LABELS[scope]}</span>
-              <span className="mono">{fmt(t)} t</span>
+              <span className="mono">{fmtTonnes(t)} t</span>
             </div>
             <div className="bar"><span style={{ width: `${total ? (t / total) * 100 : 0}%` }} /></div>
           </div>
@@ -173,7 +167,7 @@ function MonthlyChart({ months }) {
 
   const W = 720, H = 280, padL = 48, padB = 32, padT = 20;
   const innerW = W - padL - 12, innerH = H - padT - padB;
-  const totals = months.map((m) => m.scope_1 + m.scope_2 + m.scope_3);
+  const totals = months.map((m) => m.hasData ? (m.scope_1 || 0) + (m.scope_2 || 0) + (m.scope_3 || 0) : 0);
   const max = Math.max(...totals) * 1.15 || 1;
   const slot = innerW / months.length;
   const barW = Math.min(46, slot * 0.55);
@@ -196,15 +190,20 @@ function MonthlyChart({ months }) {
         let acc = 0;
         return (
           <g key={m.month}>
-            {['scope_1', 'scope_2', 'scope_3'].map((s) => {
-              const v = m[s] || 0;
-              const top = y(acc + v);
-              const h = y(acc) - top;
-              acc += v;
-              return <rect key={s} x={x} y={top} width={barW} height={Math.max(h, 0)} fill={SCOPE_COLORS[s]} rx="2" />;
-            })}
+            {m.hasData ? ['scope_1', 'scope_2', 'scope_3'].map((s) => {
+                const v = m[s] || 0;
+                const top = y(acc + v);
+                const h = y(acc) - top;
+                acc += v;
+                return <rect key={s} x={x} y={top} width={barW} height={Math.max(h, 0)} fill={SCOPE_COLORS[s]} rx="2" />;
+              }) : (
+                <>
+                  <rect x={x} y={y(0) - 8} width={barW} height="8" fill="none" stroke="#b7c2bb" strokeDasharray="3 3" rx="2" />
+                  <text x={x + barW / 2} y={y(0) - 14} textAnchor="middle" fill="#8a9990" style={{ font: '9px var(--font-mono)' }}>No data</text>
+                </>
+            )}
             <text x={x + barW / 2} y={y(totals[i]) - 6} textAnchor="middle" fill="#14201b" style={{ font: '11px var(--font-mono)' }}>
-              {fmt(totals[i], 0)}
+              {m.hasData ? fmtTonnes(totals[i]) : ''}
             </text>
             <text x={x + barW / 2} y={H - 10} textAnchor="middle" fill="#8a9990" style={{ font: '11px var(--font-mono)' }}>
               {monthName(m.month)}
@@ -217,16 +216,27 @@ function MonthlyChart({ months }) {
   );
 }
 
-function Kpi({ label, value, unit, foot, none }) {
-  return (
-    <div className="card">
+function fiscalMonths(fiscalYear) {
+  const startYear = Number(String(fiscalYear).slice(0, 4));
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(startYear, 3 + index, 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  });
+}
+
+// With `href`, the whole card is a link to a detail view.
+function Kpi({ label, value, unit, foot, none, href }) {
+  const body = (
+    <>
       <div className="kpi-label">{label}</div>
       <div className="kpi-value" style={none ? { color: 'var(--ink-3)' } : undefined}>
         {value}{unit && <span className="kpi-unit">{unit}</span>}
       </div>
       {foot && <div className={`kpi-foot ${none ? 'none' : ''}`}>{foot}</div>}
-    </div>
+      {href && <div className="card-link-hint">View details →</div>}
+    </>
   );
+  return href ? <Link href={href} className="card card-link">{body}</Link> : <div className="card">{body}</div>;
 }
 
 function SdgCard({ sdg }) {

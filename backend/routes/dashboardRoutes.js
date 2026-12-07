@@ -14,7 +14,7 @@ router.get('/summary', async (req, res) => {
 
     const scopeTotals = { scope_1: 0, scope_2: 0, scope_3: 0 };
     byScope.forEach((s) => {
-      scopeTotals[s._id] = Number((s.totalKg / 1000).toFixed(2)); // tCO2e
+      scopeTotals[s._id] = Number((s.totalKg / 1000).toFixed(4)); // tCO2e
     });
 
     const energyStats = await ActivityEntry.aggregate([
@@ -30,7 +30,7 @@ router.get('/summary', async (req, res) => {
     const totalEnergy = gridKwh + solarKwh;
     const renewableSharePct = totalEnergy > 0 ? Number((((solarKwh + recsKwh) / totalEnergy) * 100).toFixed(1)) : 0;
 
-    const totalEmissionsTonnes = Number((scopeTotals.scope_1 + scopeTotals.scope_2 + scopeTotals.scope_3).toFixed(2));
+    const totalEmissionsTonnes = Number((scopeTotals.scope_1 + scopeTotals.scope_2 + scopeTotals.scope_3).toFixed(4));
     const baseline2019Tonnes = 42000;
     const reductionVsBaselinePct = Number((((baseline2019Tonnes - totalEmissionsTonnes) / baseline2019Tonnes) * 100).toFixed(1));
 
@@ -59,7 +59,7 @@ router.get('/trends', async (req, res) => {
     const formatted = trends.map((t) => ({
       reportingPeriod: t._id.period,
       scope: t._id.scope,
-      tonnesCo2e: Number((t.totalKg / 1000).toFixed(2))
+      tonnesCo2e: Number((t.totalKg / 1000).toFixed(4))
     }));
     res.json({ fiscalYear: fy, trends: formatted });
   } catch (err) {
